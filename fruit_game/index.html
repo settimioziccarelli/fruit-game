@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fruit & Veggie Mini-Game</title>
+<style>
+  body { margin: 0; overflow: hidden; font-family: Arial; display: flex; justify-content: center; align-items: center; height: 100vh; background: #ccefff; }
+  canvas { display: none; background: #ccefff; }
+  #startBtn { padding: 20px 40px; font-size: 24px; cursor: pointer; }
+</style>
+</head>
+<body>
+<button id="startBtn">Start</button>
+<canvas id="gameCanvas"></canvas>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let keys = {};
+let score = 0;
+let gameRunning = false;
+const gameDuration = 60 * 1000; // 1 minute
+
+const player = { x: 50, y: canvas.height - 80, width: 50, height: 50, dy: 0, jump: false, img: null };
+const gravity = 0.8;
+const collectibles = [];
+const hazards = [];
+
+// PNG references in assets folder
+const fruitImg = new Image();
+fruitImg.src = 'assets/fruit.png';
+const junkImg = new Image();
+junkImg.src = 'assets/junk.png';
+player.img = new Image();
+player.img.src = 'assets/player.png';
+
+let imagesLoaded = 0;
+[fruitImg, junkImg, player.img].forEach(img => {
+  img.onload = () => { imagesLoaded++; };
+});
+
+function spawnItem() {
+  const type = Math.random() < 0.6 ? 'fruit' : 'junk';
+  const x = Math.random() * (canvas.width - 40);
+  const y = -50;
+  if(type === 'fruit') collectibles.push({x, y, width: 40, height: 40, img: fruitImg});
+  else hazards.push({x, y, width: 40, height: 40, img: junkImg});
+}
+
+function drawPlayer() {
+  if(player.img.complete) ctx.drawImage(player.img, player.x, player.y, player.width, player.height);
+  else { ctx.fillStyle = 'green'; ctx.fillRect(player.x, player.y, player.width, player.height); }
+}
+
+function drawItems() {
+  collectibles.forEach(f => { if(f.img.complete) ctx.drawImage(f.img, f.x, f.y, f.width, f.height); else { ctx.fillStyle='orange'; ctx.fillRect(f.x,f.y,f.width,f.height); } });
+  hazards.forEach(h => { if(h.img.complete) ctx.drawImage(h.img, h.x, h.y, h.width, h.height); else { ctx.fillStyle='red'; ctx.fillRect(h.x,h.y,h.width,h.height); } });
+}
+
+function update() {
+  if(!gameRunning) return;
+  if(keys['ArrowLeft'] || keys['a']) player.x -= 7;
+  if(keys['ArrowRight'] || keys['d']) player.x += 7;
+  player.y += player.dy;
+  if(player.y + player.height < canvas.height) player.dy += gravity;
+  else { player.dy = 0; player.y = canvas.height - player.height; player.jump = false; }
+
+  collectibles.forEach((f, i) => {
+    if(player.x < f.x + f.width && player.x + player.width > f.x && player.y < f.y + f.height && player.y + player.height > f.y) {
+      score += 1;
+      collectibles.splice(i, 1);
+    }
+  });
+  hazards.forEach((h, i) => {
+    if(player.x < h.x + h.width && player.x + player.width > h.x && player.y < h.y + h.height && player.y + player.height > h.y) {
+      score = Math.max(0, score - 1);
+      hazards.splice(i, 1);
+    }
+  });
+
+  collectibles.forEach(f => f.y += 5);
+  hazards.forEach(h => h.y += 5);
+}
+
+function drawScore() {
+  ctx.fillStyle = 'black';
+  ctx.font = '30px Arial';
+  ctx.fillText('Score: ' + score, 20, 40);
+}
+
+function gameLoop() {
+  if(!gameRunning) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawPlayer();
+  drawItems();
+  drawScore();
+  update();
+  requestAnimationFrame(gameLoop);
+}
+
+window.addEventListener('keydown', e => { 
+  keys[e.key] = true; 
+  if((e.key==='ArrowUp'||e.key==='w')&&!player.jump){
+    player.dy=-15;player.jump=true;
+  } 
+});
+window.addEventListener('keyup', e => { keys[e.key]=false; });
+
+canvas.addEventListener('touchstart', e => { 
+  touchStartX = e.touches[0].clientX; 
+});
+canvas.addEventListener('touchmove', e => { 
+  const dx=e.touches[0].clientX-touchStartX; 
+  if(dx>20) player.x+=7; else if(dx<-20) player.x-=7; 
+});
+canvas.addEventListener('touchend', e => { 
+  if(player.y+player.height>=canvas.height){player.dy=-15;player.jump=true;} 
+});
+
+let spawnInterval;
+document.getElementById('startBtn').addEventListener('click', () => {
+  if(imagesLoaded < 3) { alert('Please wait, loading images...'); return; }
+  document.getElementById('startBtn').style.display='none';
+  canvas.style.display='block';
+  score=0;
+  gameRunning=true;
+  spawnInterval=setInterval(spawnItem,1000);
+  gameLoop();
+  setTimeout(() => { gameRunning=false; clearInterval(spawnInterval); alert('Time up! Score: '+score); location.reload(); }, gameDuration);
+});
+</script>
+</body>
+</html>
